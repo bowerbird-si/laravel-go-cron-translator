@@ -23,13 +23,29 @@ package crontranslator_test
 import (
 	"fmt"
 
-	"github.com/bowerbird-si/laravel-go-cron-translator"
+	crontranslator "github.com/bowerbird-si/laravel-go-cron-translator"
 )
 
 // The quick start: the README shows this example, and CI runs it.
 func Example() {
-	fmt.Println(crontranslator.Version != "")
-	// Output: true
+	sentence, err := crontranslator.Translate("30 22 * * *")
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(sentence)
+
+	french, err := crontranslator.Translate(
+		"30 18 * * *",
+		crontranslator.WithLocale("fr"),
+		crontranslator.With24HourTime(true),
+	)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(french)
+	// Output:
+	// Every day at 10:30pm
+	// Chaque jour à 18:30
 }
 ```
 
@@ -66,12 +82,13 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-cron-translator/blob/
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-2 tests · 0 PHP fixtures (counted by `kit readme`)
+15 tests · 0 PHP fixtures · 1 fuzz target (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
 ## Related packages
 
+- [`laravel-rust-cron-translator`](https://github.com/bowerbird-si/laravel-rust-cron-translator): the Rust version of this package.
 - [`laravel-go-cron`](https://github.com/bowerbird-si/laravel-go-cron): parse and evaluate cron expressions with timezones and DST.
 <!-- /kit:related -->
 
