@@ -5,37 +5,210 @@ schema = 1
 [upstream]
 package = "lorisleiva/cron-translator"
 version = "0.5.2"
-commit = "61335e4329c8838a5dd8b23a5b6c3a7cb6aac176"     # the full commit SHA of that release
+commit = "61335e4329c8838a5dd8b23a5b6c3a7cb6aac176"
 license = "MIT"
 url = "https://github.com/lorisleiva/cron-translator"
 
-[environment]
-# The normative PHP environment, pinned by digest. Fixtures generated elsewhere are not committed.
-image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65fbb475cc0d2f75240e49a20584712bbe155b033814"
-php = "8.4"
-
-[environment.packages]
-"lorisleiva/cron-translator" = "v0.5.2"
-
-[regenerate]
-setup = "install-php-extensions @composer >/dev/null"
-command = "conformance/generate.sh"
-outputs = ["conformance/fixtures"]
-
 [fixtures]
-count = 0
-source = "self"
+# The fixtures come from their owner, the Rust port of lorisleiva/cron-translator.
+# `scripts/kit parity sync` copies them into `path`; ability ids are shared.
+count = 455
+source = "github.com/bowerbird-si/laravel-rust-cron-translator@9fa821d2010358a7230f42b606a186711e6074b6:conformance/fixtures"
+path = "testdata/conformance"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-15
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
+# ---------------------------------------------------------------------------
+# Core translation
+# ---------------------------------------------------------------------------
+
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of lorisleiva/cron-translator"
-status = "planned"
+id = "translate.every_once"
+upstream = "CronTranslator::translate($cron) across all 32 Every/Once combinations, field ordering, dropped Every fields, and mbUcfirst capitalization"
+status = "covered"
 core = true
+tests = [
+  "crontranslator_test.go::TestTranslateEveryAndOnceCombinations",
+  "conformance_test.go::TestConformanceCore",
+  "testdata/conformance/core.json#every-once-00-every-minute",
+  "testdata/conformance/core.json#every-once-07-sundays-january-first",
+  "testdata/conformance/core.json#realistic-mondays-april-22nd-310pm",
+  "testdata/conformance/core.json#realistic-sunday-as-7",
+]
+
+[[ability]]
+id = "translate.multiple"
+upstream = "CronTranslator::translate($cron) for comma lists and ranges, including single-element and inverted ranges collapsing to Once"
+status = "covered"
+core = true
+tests = [
+  "crontranslator_test.go::TestTranslateMultiple",
+  "conformance_test.go::TestConformanceCore",
+  "testdata/conformance/core.json#multiple-2-hours-list",
+  "testdata/conformance/core.json#multiple-twice-an-hour-5-hours",
+  "testdata/conformance/core.json#multiple-5-days-2-months",
+  "testdata/conformance/core.json#multiple-range-of-one-hour",
+  "testdata/conformance/core.json#multiple-inverted-range-hour",
+]
+
+[[ability]]
+id = "translate.increment"
+upstream = "CronTranslator::translate($cron) for step expressions, chained hour increments, and multi-count field increments"
+status = "covered"
+core = true
+tests = [
+  "crontranslator_test.go::TestTranslateIncrementAndJunctions",
+  "conformance_test.go::TestConformanceCore",
+  "testdata/conformance/core.json#increment-every-2-min",
+  "testdata/conformance/core.json#increment-range-min",
+  "testdata/conformance/core.json#increment-chained-hours-on-day",
+  "testdata/conformance/core.json#increment-months-multiple-per-increment-php-quirk",
+  "testdata/conformance/core.json#increment-dow-multiple-per-increment",
+]
+
+[[ability]]
+id = "translate.weekday_discrete_list"
+upstream = "DaysOfWeekField::isDiscreteList() and getFormattedDiscreteList() with locale connector.and"
+status = "covered"
+core = true
+tests = [
+  "crontranslator_test.go::TestTranslateMultiple",
+  "conformance_test.go::TestConformanceCore",
+  "testdata/conformance/core.json#weekday-discrete-two",
+  "testdata/conformance/core.json#weekday-discrete-three",
+  "testdata/conformance/core.json#weekday-discrete-sat-sun-zero",
+  "testdata/conformance/core.json#weekday-discrete-dropped-day",
+  "testdata/conformance/core.json#weekday-discrete-ignores-out-of-range",
+  "testdata/conformance/core.json#weekday-discrete-all-out-of-range",
+]
+
+[[ability]]
+id = "translate.extended_macros"
+upstream = "Extended @-macros (@reboot, @yearly, @annually, @monthly, @weekly, @daily, @midnight, @hourly)"
+status = "covered"
+core = true
+tests = [
+  "crontranslator_test.go::TestTranslateRangesOfOneAndExtended",
+  "conformance_test.go::TestConformanceCore",
+  "testdata/conformance/core.json#macro-reboot",
+  "testdata/conformance/core.json#macro-yearly",
+  "testdata/conformance/core.json#macro-annually",
+  "testdata/conformance/core.json#macro-monthly",
+  "testdata/conformance/core.json#macro-weekly",
+  "testdata/conformance/core.json#macro-daily",
+  "testdata/conformance/core.json#macro-midnight",
+  "testdata/conformance/core.json#macro-hourly",
+]
+
+[[ability]]
+id = "translate.time_format"
+upstream = "HoursField::format() 12-hour and 24-hour formatting, minute zero-padding, and localized am/pm suffixes"
+status = "covered"
+core = true
+tests = [
+  "crontranslator_test.go::TestTranslateTimeFormatsAndLocales",
+  "conformance_test.go::TestConformanceCore",
+  "laravelcrontranslator/laravel_test.go::TestTranslateEndToEndHTTP",
+  "testdata/conformance/core.json#time-12h-1030pm",
+  "testdata/conformance/core.json#time-24h-2230",
+  "testdata/conformance/core.json#time-12h-6am-no-min",
+  "testdata/conformance/core.json#time-24h-600-no-min",
+  "testdata/conformance/core.json#time-12h-midnight-0005",
+  "testdata/conformance/core.json#time-24h-midnight-0005",
+]
+
+# ---------------------------------------------------------------------------
+# Localization and pluralization
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "translate.locales"
+upstream = "All 20 built-in locales (ar, cs, da, de, en, es, fr, hi, lv, nl, pl, pt, ro, ru, sk, tr, ua, vi, zh, zh-TW) with nominative and dative cases"
+status = "covered"
+core = true
+tests = [
+  "crontranslator_test.go::TestAllBuiltInLocalesPresent",
+  "conformance_test.go::TestConformanceLocales",
+  "laravelcrontranslator/laravel_test.go::TestPackageRegistersServiceAndHelpers",
+  "testdata/conformance/locales.json#locale-ar-every-minute",
+  "testdata/conformance/locales.json#locale-cs-april-22nd",
+  "testdata/conformance/locales.json#locale-fr-600-24h",
+  "testdata/conformance/locales.json#locale-pl-april-22nd",
+  "testdata/conformance/locales.json#locale-ru-plural-21",
+  "testdata/conformance/locales.json#locale-tr-april-22nd",
+  "testdata/conformance/locales.json#locale-ua-plural-21",
+  "testdata/conformance/locales.json#locale-zh_tw-april-22nd",
+]
+
+[[ability]]
+id = "translate.pluralize"
+upstream = "CronExpression::pluralize($input) Slavic 3-form and 2-form count-based declension"
+status = "covered"
+core = true
+tests = [
+  "crontranslator_test.go::TestPluralize",
+  "conformance_test.go::TestConformancePluralize",
+  "testdata/conformance/pluralize.json#pluralize-ru-upstream-test",
+  "testdata/conformance/pluralize.json#pluralize-en-upstream-test",
+  "testdata/conformance/pluralize.json#pluralize-ru-zero",
+  "testdata/conformance/pluralize.json#pluralize-ru-eleven",
+  "testdata/conformance/pluralize.json#pluralize-ru-twenty-one",
+  "testdata/conformance/pluralize.json#pluralize-duplicate-forms",
+]
+
+# ---------------------------------------------------------------------------
+# Parsing, errors, and locale loading
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "parse.field_types"
+upstream = "CronType::parse($expression) and Every, Increment, Multiple, Once constructors"
+status = "covered"
+core = true
+tests = [
+  "crontranslator_test.go::TestParseInspectionAndCustomCatalog",
+  "conformance_test.go::TestConformanceCore",
+  "testdata/conformance/core.json#parse-type-every",
+  "testdata/conformance/core.json#parse-type-once-fifteen",
+  "testdata/conformance/core.json#parse-type-multiple-list",
+  "testdata/conformance/core.json#parse-type-multiple-range",
+  "testdata/conformance/core.json#parse-type-inverted-range",
+  "testdata/conformance/core.json#parse-type-increment-range",
+  "testdata/conformance/core.json#parse-type-invalid-double-slash",
+]
+
+[[ability]]
+id = "parse.errors"
+upstream = "CronParsingException for malformed expressions, invalid syntax, out-of-range months or weekdays, and missing translations"
+status = "covered"
+core = true
+tests = [
+  "crontranslator_test.go::TestTranslateErrorsAndSentinels",
+  "conformance_test.go::TestConformanceErrors",
+  "testdata/conformance/errors.json#error-not-a-cron",
+  "testdata/conformance/errors.json#error-empty",
+  "testdata/conformance/errors.json#error-too-few-fields",
+  "testdata/conformance/errors.json#error-month-zero",
+  "testdata/conformance/errors.json#error-month-thirteen",
+  "testdata/conformance/errors.json#error-weekday-eight",
+  "testdata/conformance/errors.json#error-macro-unknown",
+  "testdata/conformance/errors.json#error-unknown-locale",
+]
+
+[[ability]]
+id = "loader.translations"
+upstream = "LanguageLoader loading bundled locale tables and raising TranslationFileMissingException for unknown locales"
+status = "covered"
+core = true
+tests = [
+  "crontranslator_test.go::TestAllBuiltInLocalesPresent",
+  "crontranslator_test.go::TestParseInspectionAndCustomCatalog",
+  "conformance_test.go::TestConformanceErrors",
+  "testdata/conformance/errors.json#loader-valid-en",
+  "testdata/conformance/errors.json#loader-valid-zh-tw",
+  "testdata/conformance/errors.json#loader-valid-pl",
+  "testdata/conformance/errors.json#loader-missing-xx",
+  "testdata/conformance/errors.json#loader-missing-traversal",
+]

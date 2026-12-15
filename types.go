@@ -284,6 +284,21 @@ func Parse(expr string) (*Expression, error) {
 	}, nil
 }
 
+// ParseField parses a single cron field token (such as "*", "15", "1,2,5",
+// "1-5", "*/2", or "1-3/5") into a [Field].
+//
+// PHP equivalent: Lorisleiva\CronTranslator\CronType::parse($expression).
+func ParseField(token string) (Field, error) {
+	if len(token) > MaxExpressionLength {
+		return Field{}, newParseError(token, fmt.Sprintf("field exceeds %d bytes", MaxExpressionLength))
+	}
+	f, err := parseField(token, PositionMinute)
+	if err != nil {
+		return Field{}, newParseError(token, err.Error())
+	}
+	return f, nil
+}
+
 func parseField(token string, pos FieldPosition) (Field, error) {
 	f, err := parseCronType(token, 0)
 	if err != nil {
