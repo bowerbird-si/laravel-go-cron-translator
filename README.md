@@ -1,7 +1,7 @@
 # laravel-go-cron-translator
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-cron-translator/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-cron-translator/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/laravel-go-cron-translator/blob/main/docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20455%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-cron-translator/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-cron-translator/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-cron-translator/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20455%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Go port of [`lorisleiva/cron-translator`](https://github.com/lorisleiva/cron-translator): turn cron expressions into human-readable sentences in 20 locales.
@@ -65,11 +65,21 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
 
 ## Differences from PHP
 
-None yet. Every deliberate difference is listed here, with its reason.
+All 11 upstream abilities are covered with zero translation output differences across 455 PHP parity fixtures. Go-specific adaptations:
+
+- Locales are embedded in Go code rather than included from disk, preventing path traversal and runtime filesystem errors. Use `crontranslator.DefaultCatalog()` and `WithCatalog` to customize or extend locales.
+- Errors returned by `Translate` and `Parse` always match `crontranslator.ErrCronParsing` and also wrap `ErrLocaleNotFound` or `ErrMissingTranslation` when applicable.
+- Input length is bounded (`MaxExpressionLength = 1024`, `MaxLocaleLength = 64`), and error snippets are truncated to 64 bytes.
 
 ## Installation and configuration
 
-See the [guide](https://github.com/bowerbird-si/laravel-go-cron-translator/blob/main/docs/index.md).
+Install the module with Go:
+
+```sh
+go get github.com/bowerbird-si/laravel-go-cron-translator
+```
+
+Import the dependency-free core package (`github.com/bowerbird-si/laravel-go-cron-translator`) directly, or register the Laravel for Go adapter (`github.com/bowerbird-si/laravel-go-cron-translator/laravelcrontranslator`) in `laravel.Options.Packages`. See the [guide](https://github.com/bowerbird-si/laravel-go-cron-translator/blob/main/docs/index.md) for full configuration and recipes.
 
 ## Compatibility
 
@@ -80,7 +90,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-cron-translator/blob/
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-25 tests · 455 PHP fixtures · 1 fuzz target (counted by `kit readme`)
+29 tests · 455 PHP fixtures · 1 fuzz target (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
