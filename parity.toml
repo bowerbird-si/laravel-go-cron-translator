@@ -12,13 +12,13 @@ url = "https://github.com/lorisleiva/cron-translator"
 [fixtures]
 # The fixtures come from their owner, the Rust port of lorisleiva/cron-translator.
 # `scripts/kit parity sync` copies them into `path`; ability ids are shared.
-count = 455
-source = "github.com/bowerbird-si/laravel-rust-cron-translator@9fa821d2010358a7230f42b606a186711e6074b6:conformance/fixtures"
+count = 561
+source = "github.com/bowerbird-si/laravel-rust-cron-translator@b860f61666114a211488b4b59ba51b140175d5ec:conformance/fixtures"
 path = "testdata/conformance"
 
 [parity]
 level = "full"
-verified = 2026-12-15
+verified = 2026-12-20
 
 # ---------------------------------------------------------------------------
 # Core translation
@@ -36,6 +36,7 @@ tests = [
   "testdata/conformance/core.json#every-once-07-sundays-january-first",
   "testdata/conformance/core.json#realistic-mondays-april-22nd-310pm",
   "testdata/conformance/core.json#realistic-sunday-as-7",
+  "testdata/conformance/core.json#edge-newline-after-weekday",
 ]
 
 [[ability]]
@@ -51,6 +52,7 @@ tests = [
   "testdata/conformance/core.json#multiple-5-days-2-months",
   "testdata/conformance/core.json#multiple-range-of-one-hour",
   "testdata/conformance/core.json#multiple-inverted-range-hour",
+  "testdata/conformance/core.json#edge-weekday-range-0-to-7",
 ]
 
 [[ability]]
@@ -66,6 +68,8 @@ tests = [
   "testdata/conformance/core.json#increment-chained-hours-on-day",
   "testdata/conformance/core.json#increment-months-multiple-per-increment-php-quirk",
   "testdata/conformance/core.json#increment-dow-multiple-per-increment",
+  "testdata/conformance/core.json#edge-int-max-step",
+  "testdata/conformance/core.json#edge-weekday-list-over-step",
 ]
 
 [[ability]]
@@ -82,6 +86,9 @@ tests = [
   "testdata/conformance/core.json#weekday-discrete-dropped-day",
   "testdata/conformance/core.json#weekday-discrete-ignores-out-of-range",
   "testdata/conformance/core.json#weekday-discrete-all-out-of-range",
+  "testdata/conformance/core.json#weekday-discrete-skips-64-bit-day",
+  "testdata/conformance/core.json#weekday-discrete-leading-zeros-are-sunday",
+  "testdata/conformance/core.json#edge-newline-after-weekday-list",
 ]
 
 [[ability]]
@@ -100,6 +107,7 @@ tests = [
   "testdata/conformance/core.json#macro-daily",
   "testdata/conformance/core.json#macro-midnight",
   "testdata/conformance/core.json#macro-hourly",
+  "testdata/conformance/errors.json#error-macro-trailing-space",
 ]
 
 [[ability]]
@@ -117,6 +125,8 @@ tests = [
   "testdata/conformance/core.json#time-24h-600-no-min",
   "testdata/conformance/core.json#time-12h-midnight-0005",
   "testdata/conformance/core.json#time-24h-midnight-0005",
+  "testdata/conformance/core.json#time-12h-11am",
+  "testdata/conformance/core.json#time-12h-11pm",
 ]
 
 # ---------------------------------------------------------------------------
@@ -140,6 +150,9 @@ tests = [
   "testdata/conformance/locales.json#locale-tr-april-22nd",
   "testdata/conformance/locales.json#locale-ua-plural-21",
   "testdata/conformance/locales.json#locale-zh_tw-april-22nd",
+  "testdata/conformance/locales.json#locale-ru-dropped-month-22nd",
+  "testdata/conformance/locales.json#locale-ua-stepped-months-22nd",
+  "testdata/conformance/locales.json#locale-cs-wednesday-first-of-month",
 ]
 
 [[ability]]
@@ -149,6 +162,7 @@ status = "covered"
 core = true
 tests = [
   "crontranslator_test.go::TestPluralize",
+  "review_test.go::TestMissingPluralFormIsATypedError",
   "conformance_test.go::TestConformancePluralize",
   "testdata/conformance/pluralize.json#pluralize-ru-upstream-test",
   "testdata/conformance/pluralize.json#pluralize-en-upstream-test",
@@ -156,6 +170,9 @@ tests = [
   "testdata/conformance/pluralize.json#pluralize-ru-eleven",
   "testdata/conformance/pluralize.json#pluralize-ru-twenty-one",
   "testdata/conformance/pluralize.json#pluralize-duplicate-forms",
+  "testdata/conformance/pluralize.json#pluralize-one-form-count-two-fails",
+  "testdata/conformance/pluralize.json#pluralize-count-wider-than-64-bit-saturates",
+  "testdata/conformance/pluralize.json#pluralize-longest-token-wins",
 ]
 
 # ---------------------------------------------------------------------------
@@ -169,6 +186,7 @@ status = "covered"
 core = true
 tests = [
   "crontranslator_test.go::TestParseInspectionAndCustomCatalog",
+  "review_test.go::TestNumbersAreInt64OnEveryPlatform",
   "conformance_test.go::TestConformanceCore",
   "testdata/conformance/core.json#parse-type-every",
   "testdata/conformance/core.json#parse-type-once-fifteen",
@@ -177,6 +195,8 @@ tests = [
   "testdata/conformance/core.json#parse-type-inverted-range",
   "testdata/conformance/core.json#parse-type-increment-range",
   "testdata/conformance/core.json#parse-type-invalid-double-slash",
+  "testdata/conformance/core.json#parse-type-newline-after-once",
+  "testdata/conformance/core.json#parse-type-range-at-int-limit",
 ]
 
 [[ability]]
@@ -187,6 +207,7 @@ core = true
 tests = [
   "crontranslator_test.go::TestTranslateErrorsAndSentinels",
   "conformance_test.go::TestConformanceErrors",
+  "review_test.go::TestUntrustedInputNeverPanics",
   "testdata/conformance/errors.json#error-not-a-cron",
   "testdata/conformance/errors.json#error-empty",
   "testdata/conformance/errors.json#error-too-few-fields",
@@ -195,6 +216,9 @@ tests = [
   "testdata/conformance/errors.json#error-weekday-eight",
   "testdata/conformance/errors.json#error-macro-unknown",
   "testdata/conformance/errors.json#error-unknown-locale",
+  "testdata/conformance/errors.json#error-newline-after-wildcard",
+  "testdata/conformance/errors.json#error-wider-than-64-bit-step",
+  "testdata/conformance/errors.json#error-crlf-line-ending",
 ]
 
 [[ability]]
@@ -211,4 +235,19 @@ tests = [
   "testdata/conformance/errors.json#loader-valid-pl",
   "testdata/conformance/errors.json#loader-missing-xx",
   "testdata/conformance/errors.json#loader-missing-traversal",
+]
+
+[[ability]]
+id = "parse.integer_range"
+upstream = "CronType::parse($expression) for a number wider than 64 bits: PHP's (int) cast saturates it to PHP_INT_MAX and the translation goes on"
+status = "diverged"
+reason = "Field values are int64 on every platform, so a number wider than 64 bits is a parse error instead of a saturated value that PHP renders as `9223372036854775807:00` or `the 9223372036854775807th of every month`."
+core = false
+tests = [
+  "conformance_test.go::TestConformanceCore",
+  "conformance_test.go::TestConformanceErrors",
+  "review_test.go::TestNumbersAreInt64OnEveryPlatform",
+  "testdata/conformance/errors.json#wider-than-64-bit-hour-12h",
+  "testdata/conformance/errors.json#wider-than-64-bit-day",
+  "testdata/conformance/errors.json#wider-than-64-bit-field",
 ]

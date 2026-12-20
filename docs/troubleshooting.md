@@ -8,6 +8,24 @@ Diagnose and resolve common errors when parsing cron expressions, selecting loca
 - **Cause:** Matching PHP's `explode(' ', $cron)`, fields are split strictly on single ASCII spaces. Leading spaces or consecutive spaces produce an empty token that fails `ParseField`.
 - **Fix:** Normalize whitespace (for example `strings.Join(strings.Fields(input), " ")`) before calling `Translate` when accepting free-form user input.
 
+## `ErrCronParsing` on a line read from a crontab
+
+- **Symptom:** A schedule that runs in a crontab fails with `ErrCronParsing`, for example `0 0 * * *` followed by a newline.
+- **Cause:** Fields are split on single spaces and nothing is trimmed. As in PHP, one final newline is accepted after a numeric field (`0 9 * * 1` plus a newline), but not after `*`, and a Windows line ending keeps its carriage return.
+- **Fix:** Trim the line first: `Translate(strings.TrimSpace(line))`.
+
+## `ErrCronParsing` on a very large number
+
+- **Symptom:** `Translate("* 99999999999999999999 * * *")` fails where PHP returns a sentence containing `9223372036854775807`.
+- **Cause:** Field values are 64-bit integers on every platform. PHP saturates the number instead of rejecting it.
+- **Fix:** Check the value's range before translating; no cron field holds a number above 59.
+
+## `ErrMissingPluralForm` from a custom template
+
+- **Symptom:** Translation fails with an error that matches `ErrMissingPluralForm` after a template was replaced with `Catalog.SetField`.
+- **Cause:** A plural token in the template has one form and its count needs another: `every :increment {minute}` becomes `every 15 {minute}`, which needs a third form. PHP throws a `TypeError` here.
+- **Fix:** Give the token the forms its locale uses, `{minute|minutes}` for English or three forms for a Slavic locale. `errors.As(err, &missing)` with a `*MissingPluralFormError` names the token, the count and the missing form.
+
 ## `ErrCronParsing` on `MON-FRI`, `JAN-DEC`, `L`, `W`, `#`, or `?`
 
 - **Symptom:** Expressions using Quartz/cron-expression extensions (`0 9 * * MON-FRI`, `0 0 L * *`) return `ErrCronParsing`.
@@ -36,7 +54,7 @@ Diagnose and resolve common errors when parsing cron expressions, selecting loca
 
 ### Does `crontranslator` validate calendar limits like February 30 or minute 99?
 
-No. To match `lorisleiva/cron-translator` v0.5.2, `Parse` and `Translate` validate field syntax plus single-value month (`1..12`) and weekday (`0..7`) ranges. If your application needs strict cron validation or run-date calculation, validate expressions with [laravel-go-cron](https://oss.bowerbird.si/go-cron/) first.
+No. To match `lorisleiva/cron-translator` v0.5.2, `Parse` checks the syntax of the five fields and nothing more, like PHP's constructor. `Translate` adds the single-value month (`1..12`) and weekday (`0..7`) ranges, where PHP's `format()` throws. If your application needs strict cron validation or run-date calculation, validate expressions with [laravel-go-cron](https://oss.bowerbird.si/go-cron/) first.
 
 ### Why does `0 0 1 1-3/5 *` say `3 months out of 3`?
 

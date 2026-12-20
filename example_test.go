@@ -67,7 +67,11 @@ func ExampleTranslator() {
 }
 
 func ExamplePluralize() {
-	fmt.Println(crontranslator.Pluralize("1 {day|days} 2 {hour|hours} 5 {minute|minutes}"))
+	out, err := crontranslator.Pluralize("1 {day|days} 2 {hour|hours} 5 {minute|minutes}")
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(out)
 	// Output:
 	// 1 day 2 hours 5 minutes
 }

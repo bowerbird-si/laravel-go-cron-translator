@@ -28,6 +28,13 @@ var (
 	// [ErrCronParsing] and [ErrMissingTranslation].
 	ErrMissingTranslation = errors.New("crontranslator: missing translation key")
 
+	// ErrMissingPluralForm reports that a plural placeholder such as "{day}" has
+	// one form where its count needs another, as in "2 {day}". [Pluralize]
+	// returns a [*MissingPluralFormError], which matches this sentinel. When a
+	// template is translated, [Translate] and [*Translator.Translate] wrap both
+	// [ErrCronParsing] and this sentinel.
+	ErrMissingPluralForm = errors.New("crontranslator: missing plural form")
+
 	// ErrInvalidCatalog reports an invalid locale or key passed to a [*Catalog]
 	// mutator.
 	ErrInvalidCatalog = errors.New("crontranslator: invalid catalog entry")
@@ -96,6 +103,31 @@ func (e *ParseError) Unwrap() []error {
 		return []error{ErrCronParsing, e.cause}
 	}
 	return []error{ErrCronParsing}
+}
+
+// MissingPluralFormError reports that a plural placeholder has one form where its count needs
+// another. It matches [ErrMissingPluralForm].
+//
+// PHP throws a TypeError from CronExpression::declineCount() in the same situation.
+type MissingPluralFormError struct {
+	// Token is the placeholder as it appears in the template, braces included.
+	Token string
+	// Count is the count the placeholder was declined for.
+	Count int64
+	// Form is the zero-based form the count needs: 1 or 2.
+	Form int
+}
+
+func (e *MissingPluralFormError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("crontranslator: plural form %d for count %d is missing from token %q", e.Form, e.Count, e.Token)
+}
+
+// Is makes the error match [ErrMissingPluralForm].
+func (e *MissingPluralFormError) Is(target error) bool {
+	return target == ErrMissingPluralForm
 }
 
 func newParseError(expr, detail string) *ParseError {

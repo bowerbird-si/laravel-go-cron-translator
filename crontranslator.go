@@ -297,10 +297,21 @@ func (s *translationState) lang(key string, replacements ...replacement) (string
 	for _, r := range replacements {
 		tmpl = strings.ReplaceAll(tmpl, ":"+r.key, r.val)
 	}
-	return Pluralize(tmpl), nil
+	out, err := Pluralize(tmpl)
+	if err != nil {
+		// PHP's CronTranslator::translate turns the TypeError into a
+		// CronParsingException for the cron expression.
+		return "", &ParseError{
+			expression: truncateSnippet(s.expr.expanded),
+			locale:     truncateSnippet(s.localeName),
+			detail:     err.Error(),
+			cause:      err,
+		}
+	}
+	return out, nil
 }
 
-func (s *translationState) times(count int) string {
+func (s *translationState) times(count int64) string {
 	return s.locale.countable("times", count, caseNominative)
 }
 
@@ -330,11 +341,11 @@ func (s *translationState) translateMinute() (string, error) {
 		if f.count > 1 {
 			return s.lang("minutes.times_per_increment",
 				replacement{"times", s.times(f.count)},
-				replacement{"increment", strconv.Itoa(f.increment)},
+				replacement{"increment", strconv.FormatInt(f.increment, 10)},
 			)
 		}
 		return s.lang("minutes.increment",
-			replacement{"increment", strconv.Itoa(f.increment)},
+			replacement{"increment", strconv.FormatInt(f.increment, 10)},
 		)
 	case FieldMultiple:
 		return s.lang("minutes.multiple",
@@ -359,22 +370,22 @@ func (s *translationState) translateHour() (string, error) {
 		if minField.fieldType == FieldOnce {
 			return s.lang("hours.times_per_increment",
 				replacement{"times", s.times(f.count)},
-				replacement{"increment", strconv.Itoa(f.increment)},
+				replacement{"increment", strconv.FormatInt(f.increment, 10)},
 			)
 		}
 		if f.count > 1 {
 			return s.lang("hours.multiple_per_increment",
-				replacement{"count", strconv.Itoa(f.count)},
-				replacement{"increment", strconv.Itoa(f.increment)},
+				replacement{"count", strconv.FormatInt(f.count, 10)},
+				replacement{"increment", strconv.FormatInt(f.increment, 10)},
 			)
 		}
 		if minField.fieldType == FieldEvery {
 			return s.lang("hours.increment_chained",
-				replacement{"increment", strconv.Itoa(f.increment)},
+				replacement{"increment", strconv.FormatInt(f.increment, 10)},
 			)
 		}
 		return s.lang("hours.increment",
-			replacement{"increment", strconv.Itoa(f.increment)},
+			replacement{"increment", strconv.FormatInt(f.increment, 10)},
 		)
 	case FieldMultiple:
 		if minField.fieldType == FieldOnce {
@@ -383,7 +394,7 @@ func (s *translationState) translateHour() (string, error) {
 			)
 		}
 		return s.lang("hours.multiple_per_day",
-			replacement{"count", strconv.Itoa(f.count)},
+			replacement{"count", strconv.FormatInt(f.count, 10)},
 		)
 	case FieldOnce:
 		var formatted string
@@ -402,12 +413,12 @@ func (s *translationState) translateHour() (string, error) {
 	}
 }
 
-func (s *translationState) formatHour(hour int, minute *Field) (string, error) {
+func (s *translationState) formatHour(hour int64, minute *Field) (string, error) {
 	if s.timeFormat24Hours {
 		if minute != nil {
-			return strconv.Itoa(hour) + ":" + minute.formatMinute(), nil
+			return strconv.FormatInt(hour, 10) + ":" + minute.formatMinute(), nil
 		}
-		return strconv.Itoa(hour) + ":00", nil
+		return strconv.FormatInt(hour, 10) + ":00", nil
 	}
 
 	amOrPmKey := "times.pm"
@@ -423,9 +434,9 @@ func (s *translationState) formatHour(hour int, minute *Field) (string, error) {
 		h = 12
 	}
 	if minute != nil {
-		return strconv.Itoa(h) + ":" + minute.formatMinute() + amOrPm, nil
+		return strconv.FormatInt(h, 10) + ":" + minute.formatMinute() + amOrPm, nil
 	}
-	return strconv.Itoa(h) + amOrPm, nil
+	return strconv.FormatInt(h, 10) + amOrPm, nil
 }
 
 func (s *translationState) translateDayOfMonth() (string, error) {
@@ -453,16 +464,16 @@ func (s *translationState) translateDayOfMonth() (string, error) {
 	case FieldIncrement:
 		if f.count > 1 {
 			return s.lang("days_of_month.multiple_per_increment",
-				replacement{"count", strconv.Itoa(f.count)},
-				replacement{"increment", strconv.Itoa(f.increment)},
+				replacement{"count", strconv.FormatInt(f.count, 10)},
+				replacement{"increment", strconv.FormatInt(f.increment, 10)},
 			)
 		}
 		return s.lang("days_of_month.increment",
-			replacement{"increment", strconv.Itoa(f.increment)},
+			replacement{"increment", strconv.FormatInt(f.increment, 10)},
 		)
 	case FieldMultiple:
 		return s.lang("days_of_month.multiple_per_month",
-			replacement{"count", strconv.Itoa(f.count)},
+			replacement{"count", strconv.FormatInt(f.count, 10)},
 		)
 	case FieldOnce:
 		if month.fieldType == FieldOnce {
@@ -501,16 +512,16 @@ func (s *translationState) translateMonth() (string, error) {
 			// Matches lorisleiva/cron-translator v0.5.2 MonthsField::translateIncrement(),
 			// which passes getCount() for both :count and :increment.
 			return s.lang("months.multiple_per_increment",
-				replacement{"count", strconv.Itoa(f.count)},
-				replacement{"increment", strconv.Itoa(f.count)},
+				replacement{"count", strconv.FormatInt(f.count, 10)},
+				replacement{"increment", strconv.FormatInt(f.count, 10)},
 			)
 		}
 		return s.lang("months.increment",
-			replacement{"increment", strconv.Itoa(f.increment)},
+			replacement{"increment", strconv.FormatInt(f.increment, 10)},
 		)
 	case FieldMultiple:
 		return s.lang("months.multiple_per_year",
-			replacement{"count", strconv.Itoa(f.count)},
+			replacement{"count", strconv.FormatInt(f.count, 10)},
 		)
 	case FieldOnce:
 		monthName, err := s.formatMonth(f.value, caseNominative)
@@ -541,19 +552,19 @@ func (s *translationState) translateDayOfWeek() (string, error) {
 	case FieldIncrement:
 		if f.count > 1 {
 			return s.lang("days_of_week.multiple_per_increment",
-				replacement{"count", strconv.Itoa(f.count)},
-				replacement{"increment", strconv.Itoa(f.increment)},
+				replacement{"count", strconv.FormatInt(f.count, 10)},
+				replacement{"increment", strconv.FormatInt(f.increment, 10)},
 			)
 		}
 		return s.lang("days_of_week.increment",
-			replacement{"increment", strconv.Itoa(f.increment)},
+			replacement{"increment", strconv.FormatInt(f.increment, 10)},
 		)
 	case FieldMultiple:
 		if day.fieldType == FieldEvery && !s.dropped[PositionDayOfMonth] && f.isDiscreteList() {
 			return "", nil
 		}
 		return s.lang("days_of_week.multiple_days_a_week",
-			replacement{"count", strconv.Itoa(f.count)},
+			replacement{"count", strconv.FormatInt(f.count, 10)},
 		)
 	case FieldOnce:
 		if day.fieldType == FieldEvery && !s.dropped[PositionDayOfMonth] {
@@ -569,18 +580,18 @@ func (s *translationState) translateDayOfWeek() (string, error) {
 	}
 }
 
-func (s *translationState) formatOrdinal(day int, grammaticalCase string) string {
+func (s *translationState) formatOrdinal(day int64, grammaticalCase string) string {
 	return s.locale.countable("ordinals", day, grammaticalCase)
 }
 
-func (s *translationState) formatMonth(month int, grammaticalCase string) (string, error) {
+func (s *translationState) formatMonth(month int64, grammaticalCase string) (string, error) {
 	if month < 1 || month > 12 {
 		return "", newParseError(s.expr.expanded, "month out of range")
 	}
 	return s.locale.countable("months", month, grammaticalCase), nil
 }
 
-func (s *translationState) formatWeekday(day int, grammaticalCase string) (string, error) {
+func (s *translationState) formatWeekday(day int64, grammaticalCase string) (string, error) {
 	w := day
 	if w == 0 {
 		w = 7
@@ -592,10 +603,12 @@ func (s *translationState) formatWeekday(day int, grammaticalCase string) (strin
 }
 
 func (s *translationState) formatDiscreteWeekdays(raw string) (string, error) {
-	tokens := strings.Split(raw, ",")
+	tokens := strings.Split(phpField(raw), ",")
 	names := make([]string, 0, len(tokens))
 	for _, tok := range tokens {
-		v, err := strconv.Atoi(tok)
+		// PHP casts each day with (int), so a number wider than 64 bits saturates there and
+		// falls outside the week like any other out-of-range day.
+		v, err := strconv.ParseInt(tok, 10, 64)
 		if err != nil {
 			continue
 		}

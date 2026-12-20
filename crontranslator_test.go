@@ -308,29 +308,22 @@ func TestTranslateErrorsAndSentinels(t *testing.T) {
 func TestPluralize(t *testing.T) {
 	t.Parallel()
 
-	got := Pluralize("1 {день|дня|дней} 2 {час|часа|часов} 5 {минута|минуты|минут}")
-	want := "1 день 2 часа 5 минут"
-	if got != want {
-		t.Errorf("Pluralize(ru) = %q, want %q", got, want)
+	mustPluralize := func(input, want string) {
+		t.Helper()
+		got, err := Pluralize(input)
+		if err != nil || got != want {
+			t.Errorf("Pluralize(%q) = (%q, %v), want (%q, nil)", input, got, err, want)
+		}
 	}
 
-	got = Pluralize("1 {day|days} 2 {hour|hours} 5 {minute|minutes}")
-	want = "1 day 2 hours 5 minutes"
-	if got != want {
-		t.Errorf("Pluralize(en) = %q, want %q", got, want)
-	}
+	mustPluralize("1 {день|дня|дней} 2 {час|часа|часов} 5 {минута|минуты|минут}", "1 день 2 часа 5 минут")
+	mustPluralize("1 {day|days} 2 {hour|hours} 5 {minute|minutes}", "1 day 2 hours 5 minutes")
 
 	// Teens (11-19) use form 2; 21 uses form 0; 22-24 use form 1; 25 uses form 2.
-	got = Pluralize("11 {час|часа|часов} 21 {минута|минуты|минут} 22 {день|дня|дней}")
-	want = "11 часов 21 минута 22 дня"
-	if got != want {
-		t.Errorf("Pluralize(teens/20s) = %q, want %q", got, want)
-	}
+	mustPluralize("11 {час|часа|часов} 21 {минута|минуты|минут} 22 {день|дня|дней}", "11 часов 21 минута 22 дня")
 
 	// Plain strings without placeholders pass through unchanged.
-	if plain := Pluralize("every minute"); plain != "every minute" {
-		t.Errorf("Pluralize(plain) = %q, want %q", plain, "every minute")
-	}
+	mustPluralize("every minute", "every minute")
 }
 
 func TestParseInspectionAndCustomCatalog(t *testing.T) {

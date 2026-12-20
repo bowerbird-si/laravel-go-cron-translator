@@ -5,6 +5,7 @@ package crontranslator
 import (
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,29 +54,34 @@ func (t countableTable) clone() countableTable {
 	return out
 }
 
+// entry is the value the case holds for number. Values are keyed by small
+// numbers; one that does not fit an int has no entry.
+func (c countableCase) entry(number int64) (string, bool) {
+	if number < math.MinInt || number > math.MaxInt {
+		return "", false
+	}
+	v, exists := c.values[int(number)]
+	return v, exists
+}
+
 // lookup implements CronExpression::langCountable($type, $number, $case):
 // $array[$case][$number] ?? $array[$number] ?? $array[$case]['default'] ?? $array['default'] ?? ”.
-func (t countableTable) lookup(number int, grammaticalCase string) string {
+func (t countableTable) lookup(number int64, grammaticalCase string) string {
 	var raw string
 	var found bool
 	if c, ok := t.cases[grammaticalCase]; ok {
-		if v, exists := c.values[number]; exists {
-			raw, found = v, true
+		if raw, found = c.entry(number); found {
+			return strings.ReplaceAll(raw, ":number", strconv.FormatInt(number, 10))
 		}
 	}
-	if !found {
-		if v, exists := t.flat.values[number]; exists {
-			raw, found = v, true
-		}
-	}
-	if !found {
+	if raw, found = t.flat.entry(number); !found {
 		if c, ok := t.cases[grammaticalCase]; ok && c.hasDefault {
-			raw, found = c.defaultVal, true
-		} else if t.flat.hasDefault {
+			raw = c.defaultVal
+		} else {
 			raw = t.flat.defaultVal
 		}
 	}
-	return strings.ReplaceAll(raw, ":number", strconv.Itoa(number))
+	return strings.ReplaceAll(raw, ":number", strconv.FormatInt(number, 10))
 }
 
 type localeData struct {
@@ -96,7 +102,7 @@ func (l localeData) clone() localeData {
 	}
 }
 
-func (l localeData) countable(kind string, number int, grammaticalCase string) string {
+func (l localeData) countable(kind string, number int64, grammaticalCase string) string {
 	switch kind {
 	case "days":
 		return l.days.lookup(number, grammaticalCase)

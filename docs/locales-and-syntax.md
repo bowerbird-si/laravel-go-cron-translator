@@ -53,6 +53,8 @@ When the day-of-month field is `*` (and not dropped by an earlier `Every` field)
 
 Both `0` and `7` represent Sunday. Ranges such as `1-5` describe a count (`5 days a week`) rather than listing individual names, matching upstream PHP.
 
+Nothing is trimmed: fields are split on single spaces. As in PHP, one final newline is accepted after a numeric field (`0 9 * * 1` plus a newline) but not after `*`. Each number must fit an `int64`; a wider one is rejected with `ErrCronParsing`, where PHP saturates it ([Migrating from PHP](migrating-from-php.md#differences-from-php)).
+
 ## 12-hour and 24-hour time formatting
 
 By default (`With24HourTime(false)`), hours use 12-hour notation with the locale's `times.am` and `times.pm` strings. Minutes are zero-padded to two digits when the minute field is `FieldOnce`, and omitted when the minute field is not `FieldOnce`:
@@ -97,11 +99,11 @@ The `@reboot` and `pl` `connector.and` gaps come directly from `lorisleiva/cron-
 `crontranslator.Pluralize` selects count-dependent forms inside `{singular|few|many}` or `{singular|plural}` placeholders preceded by an integer and whitespace:
 
 ```go
-out := crontranslator.Pluralize("1 {day|days} 2 {hour|hours} 5 {minute|minutes}")
+out, err := crontranslator.Pluralize("1 {day|days} 2 {hour|hours} 5 {minute|minutes}")
 // 1 day 2 hours 5 minutes
 ```
 
-It uses the upstream Slavic three-form declension table (`1 -> form 0`, `2..4 -> form 1`, `0 / 5..20 -> form 2`, repeating by `count % 100`), with a two-form fallback where form 2 reuses form 1.
+It uses the upstream Slavic three-form declension table (`1 -> form 0`, `2..4 -> form 1`, `0 / 5..20 -> form 2`, repeating by `count % 100`), with a two-form fallback where form 2 reuses form 1. A placeholder with a single form is an error when its count needs another form: `Pluralize("2 {day}")` returns a `*MissingPluralFormError`, which matches `ErrMissingPluralForm`.
 
 ## Customizing locales with Catalog
 

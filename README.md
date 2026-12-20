@@ -1,7 +1,7 @@
 # laravel-go-cron-translator
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-cron-translator/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-cron-translator/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-cron-translator/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20455%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-cron-translator/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-cron-translator/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-cron-translator/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20561%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
 <!-- /kit:badges -->
 
 Go port of [`lorisleiva/cron-translator`](https://github.com/lorisleiva/cron-translator): turn cron expressions into human-readable sentences in 20 locales.
@@ -58,17 +58,21 @@ Follows [lorisleiva/cron-translator](https://github.com/lorisleiva/cron-translat
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 11 | 11 | 0 | 0 | 455 | 2026-12-15 |
+| full | 12 | 11 | 1 | 0 | 561 | 2026-12-20 |
 
 Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/laravel-go-cron-translator/blob/main/parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
 
 ## Differences from PHP
 
-All 11 upstream abilities are covered with zero translation output differences across 455 PHP parity fixtures. Go-specific adaptations:
+The output equals PHP `lorisleiva/cron-translator` v0.5.2's for every conformance fixture but seven, and those seven record the one behavioural difference:
+
+- **Numbers wider than 64 bits are rejected.** PHP's `(int)` cast saturates `99999999999999999999` to `PHP_INT_MAX` and translates on, as `Every minute at 7pm`. Go returns an error for `ErrCronParsing`. Every number up to `int64` translates as in PHP, on 32-bit and 64-bit platforms alike.
+
+Three implementation details are stricter or more structured in Go:
 
 - Locales are embedded in Go code rather than included from disk, preventing path traversal and runtime filesystem errors. Use `crontranslator.DefaultCatalog()` and `WithCatalog` to customize or extend locales.
-- Errors returned by `Translate` and `Parse` always match `crontranslator.ErrCronParsing` and also wrap `ErrLocaleNotFound` or `ErrMissingTranslation` when applicable.
+- Errors returned by `Translate` and `Parse` always match `crontranslator.ErrCronParsing` and also wrap `ErrLocaleNotFound`, `ErrMissingTranslation` or `ErrMissingPluralForm` when applicable. `Pluralize` returns a `*MissingPluralFormError`, which matches `ErrMissingPluralForm`, where PHP's `declineCount()` throws.
 - Input length is bounded (`MaxExpressionLength = 1024`, `MaxLocaleLength = 64`), and error snippets are truncated to 64 bytes.
 
 ## Installation and configuration
@@ -90,7 +94,7 @@ Import the dependency-free core package (`github.com/bowerbird-si/laravel-go-cro
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-29 tests · 455 PHP fixtures · 1 fuzz target (counted by `kit readme`)
+33 tests · 561 PHP fixtures · 1 fuzz target (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

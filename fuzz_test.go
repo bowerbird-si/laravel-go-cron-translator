@@ -25,6 +25,6 @@ func FuzzTranslate(f *testing.F) {
 	f.Fuzz(func(t *testing.T, expr, locale string, h24 bool) {
 		_, _ = Translate(expr, WithLocale(locale), With24HourTime(h24))
 		_, _ = Parse(expr)
-		_ = Pluralize(expr)
+		_, _ = Pluralize(expr)
 	})
 }

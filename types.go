@@ -3,6 +3,7 @@
 package crontranslator
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -17,10 +18,6 @@ const (
 
 	// MaxLocaleLength is the maximum byte length accepted for a locale code.
 	MaxLocaleLength = 64
-
-	// MaxPluralizeLength is the maximum byte length processed by [Pluralize]
-	// directly before falling back to scanning safely.
-	MaxPluralizeLength = 16384
 )
 
 // FieldType classifies the schedule shape of a single cron field.
@@ -80,11 +77,11 @@ type Field struct {
 	raw          string
 	position     FieldPosition
 	fieldType    FieldType
-	value        int
+	value        int64
 	hasValue     bool
-	count        int
+	count        int64
 	hasCount     bool
-	increment    int
+	increment    int64
 	hasIncrement bool
 }
 
@@ -112,30 +109,30 @@ func (f Field) HasType(types ...FieldType) bool {
 // Value returns the single numeric value for a [FieldOnce] field.
 //
 // PHP equivalent: Field::getValue().
-func (f Field) Value() (int, bool) { return f.value, f.hasValue }
+func (f Field) Value() (int64, bool) { return f.value, f.hasValue }
 
 // Count returns the item count for a [FieldMultiple] or [FieldIncrement] field.
 //
 // PHP equivalent: Field::getCount().
-func (f Field) Count() (int, bool) { return f.count, f.hasCount }
+func (f Field) Count() (int64, bool) { return f.count, f.hasCount }
 
 // Increment returns the step value for a [FieldIncrement] field.
 //
 // PHP equivalent: Field::getIncrement().
-func (f Field) Increment() (int, bool) { return f.increment, f.hasIncrement }
+func (f Field) Increment() (int64, bool) { return f.increment, f.hasIncrement }
 
 func (f Field) isDiscreteList() bool {
 	if f.fieldType != FieldMultiple {
 		return false
 	}
-	return isCommaDigitList(f.raw)
+	return isCommaDigitList(phpField(f.raw))
 }
 
 func (f Field) formatMinute() string {
 	if f.value < 10 {
-		return "0" + strconv.Itoa(f.value)
+		return "0" + strconv.FormatInt(f.value, 10)
 	}
-	return strconv.Itoa(f.value)
+	return strconv.FormatInt(f.value, 10)
 }
 
 // extendedMap mirrors CronTranslator::$extendedMap in lorisleiva/cron-translator v0.5.2.
@@ -219,6 +216,10 @@ func (e *Expression) Translate(opts ...Option) (string, error) {
 // Parse parses a cron expression (standard five-field syntax or one of the
 // eight @-macros) into an immutable [*Expression].
 //
+// Like the PHP constructor, Parse checks the syntax only. A single month or
+// weekday outside its range is reported by [Expression.Translate], where
+// PHP's format() throws.
+//
 // PHP equivalent: new Lorisleiva\CronTranslator\CronExpression($cron) plus
 // CronTranslator::$extendedMap expansion.
 func Parse(expr string) (*Expression, error) {
@@ -251,30 +252,12 @@ func Parse(expr string) (*Expression, error) {
 	}
 
 	var fields [5]Field
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		f, err := parseField(parts[i], FieldPosition(i))
 		if err != nil {
 			return nil, newParseError(expanded, err.Error())
 		}
 		fields[i] = f
-	}
-
-	// Validate month and weekday single values eagerly; PHP throws
-	// CronParsingException from MonthsField::format() and DaysOfWeekField::format()
-	// whenever these fields are Once.
-	if fields[PositionMonth].fieldType == FieldOnce {
-		if v := fields[PositionMonth].value; v < 1 || v > 12 {
-			return nil, newParseError(expanded, fmt.Sprintf("month %d out of range 1..12", v))
-		}
-	}
-	if fields[PositionDayOfWeek].fieldType == FieldOnce {
-		w := fields[PositionDayOfWeek].value
-		if w == 0 {
-			w = 7
-		}
-		if w < 1 || w > 7 {
-			return nil, newParseError(expanded, fmt.Sprintf("weekday %d out of range 0..7", fields[PositionDayOfWeek].value))
-		}
 	}
 
 	return &Expression{
@@ -287,7 +270,10 @@ func Parse(expr string) (*Expression, error) {
 // ParseField parses a single cron field token (such as "*", "15", "1,2,5",
 // "1-5", "*/2", or "1-3/5") into a [Field].
 //
-// PHP equivalent: Lorisleiva\CronTranslator\CronType::parse($expression).
+// PHP equivalent: Lorisleiva\CronTranslator\CronType::parse($expression). One
+// final newline is ignored, because PHP's patterns end in `$`: "5\n" parses
+// like "5", while "*\n" and "5\n\n" are rejected. A number wider than 64 bits
+// is rejected too; PHP saturates it to PHP_INT_MAX instead.
 func ParseField(token string) (Field, error) {
 	if len(token) > MaxExpressionLength {
 		return Field{}, newParseError(token, fmt.Sprintf("field exceeds %d bytes", MaxExpressionLength))
@@ -300,7 +286,7 @@ func ParseField(token string) (Field, error) {
 }
 
 func parseField(token string, pos FieldPosition) (Field, error) {
-	f, err := parseCronType(token, 0)
+	f, err := parseCronType(token)
 	if err != nil {
 		return Field{}, err
 	}
@@ -309,26 +295,31 @@ func parseField(token string, pos FieldPosition) (Field, error) {
 	return f, nil
 }
 
-func parseCronType(expr string, depth int) (Field, error) {
-	if expr == "" {
-		return Field{}, fmt.Errorf("empty field")
+// phpField is a field as PHP's patterns see it. They end in `$`, which also
+// matches right before one final newline, so "5\n" parses like "5". "*" is
+// compared with === and keeps its newline.
+func phpField(raw string) string {
+	return strings.TrimSuffix(raw, "\n")
+}
+
+// parseCronType mirrors CronType::parse($expression). Every number is an
+// int64, so a field parses the same on 32-bit and 64-bit platforms.
+func parseCronType(raw string) (Field, error) {
+	if raw == "" {
+		return Field{}, errors.New("empty field")
 	}
-	// PHP CronType::parse recurses at most once (only Every/Once/Multiple are
-	// accepted on the left-hand side of "/"). Guard depth explicitly.
-	if depth > 2 {
-		return Field{}, fmt.Errorf("nested increment syntax")
-	}
+	expr := phpField(raw)
 
 	// 1. Parse "*".
-	if expr == "*" {
+	if raw == "*" {
 		return Field{fieldType: FieldEvery}, nil
 	}
 
 	// 2. Parse fixed numeric values like "1".
 	if isASCIIDigits(expr) {
-		val, err := strconv.Atoi(expr)
+		val, err := strconv.ParseInt(expr, 10, 64)
 		if err != nil {
-			return Field{}, fmt.Errorf("numeric overflow in %q", truncateSnippet(expr))
+			return Field{}, fmt.Errorf("number %q is wider than 64 bits", truncateSnippet(expr))
 		}
 		return Field{
 			fieldType: FieldOnce,
@@ -339,54 +330,50 @@ func parseCronType(expr string, depth int) (Field, error) {
 
 	// 3. Parse comma-separated lists like "1,2,5".
 	if isCommaDigitList(expr) {
-		count := strings.Count(expr, ",") + 1
 		return Field{
 			fieldType: FieldMultiple,
-			count:     count,
+			count:     int64(strings.Count(expr, ",") + 1),
 			hasCount:  true,
 		}, nil
 	}
 
 	// 4. Parse ranges like "1-5".
-	if dash := strings.IndexByte(expr, '-'); dash > 0 && dash < len(expr)-1 {
-		left := expr[:dash]
-		right := expr[dash+1:]
-		if isASCIIDigits(left) && isASCIIDigits(right) {
-			start, err1 := strconv.Atoi(left)
-			end, err2 := strconv.Atoi(right)
-			if err1 != nil || err2 != nil {
-				return Field{}, fmt.Errorf("range overflow in %q", truncateSnippet(expr))
-			}
-			// Guard against int overflow on end - start + 1.
-			if end > start && end-start == math.MaxInt {
-				return Field{}, fmt.Errorf("range count overflow in %q", truncateSnippet(expr))
-			}
-			count := end - start + 1
-			if count > 1 {
-				return Field{
-					fieldType: FieldMultiple,
-					count:     count,
-					hasCount:  true,
-				}, nil
-			}
+	if left, right, found := strings.Cut(expr, "-"); found && isASCIIDigits(left) && isASCIIDigits(right) {
+		start, err1 := strconv.ParseInt(left, 10, 64)
+		end, err2 := strconv.ParseInt(right, 10, 64)
+		if err1 != nil || err2 != nil {
+			return Field{}, fmt.Errorf("range %q holds a number wider than 64 bits", truncateSnippet(expr))
+		}
+		// A length that does not fit an integer has no count to translate.
+		if end > start && end-start == math.MaxInt64 {
+			return Field{}, fmt.Errorf("range %q is longer than 64 bits", truncateSnippet(expr))
+		}
+		count := end - start + 1
+		if count > 1 {
 			return Field{
-				fieldType: FieldOnce,
-				value:     start,
-				hasValue:  true,
+				fieldType: FieldMultiple,
+				count:     count,
+				hasCount:  true,
 			}, nil
 		}
+		return Field{
+			fieldType: FieldOnce,
+			value:     start,
+			hasValue:  true,
+		}, nil
 	}
 
-	// 5. Parse increments like "*/2", "1/3", "1-4/10", "1,3/4".
+	// 5. Parse increments like "*/2", "1/3", "1-4/10", "1,3/4". PHP's `.+`
+	//    before the slash matches anything but a newline.
 	if slash := strings.LastIndexByte(expr, '/'); slash > 0 && slash < len(expr)-1 {
 		lhs := expr[:slash]
 		rhs := expr[slash+1:]
-		if isASCIIDigits(rhs) {
-			inc, err := strconv.Atoi(rhs)
+		if isASCIIDigits(rhs) && !strings.Contains(lhs, "\n") {
+			inc, err := strconv.ParseInt(rhs, 10, 64)
 			if err != nil {
-				return Field{}, fmt.Errorf("increment overflow in %q", truncateSnippet(expr))
+				return Field{}, fmt.Errorf("step %q is wider than 64 bits", truncateSnippet(rhs))
 			}
-			base, err := parseCronType(lhs, depth+1)
+			base, err := parseCronType(lhs)
 			if err != nil {
 				return Field{}, err
 			}
