@@ -71,7 +71,7 @@ Three implementation details are stricter or more structured in Go:
 
 - Locales are embedded in Go code rather than included from disk, preventing path traversal and runtime filesystem errors. Use `crontranslator.DefaultCatalog()` and `WithCatalog` to customize or extend locales.
 - Errors returned by `Translate` and `Parse` always match `crontranslator.ErrCronParsing` and also wrap `ErrLocaleNotFound`, `ErrMissingTranslation` or `ErrMissingPluralForm` when applicable. `Pluralize` returns a `*MissingPluralFormError`, which matches `ErrMissingPluralForm`, where PHP's `declineCount()` throws.
-- Input length is bounded (`MaxExpressionLength = 1024`, `MaxLocaleLength = 64`), and error snippets are truncated to 64 bytes.
+- Input length is bounded (`MaxExpressionLength = 1024`, `MaxLocaleLength = 64`), and error snippets are truncated to 64 bytes. The Rust twin uses a 4096-byte expression limit; both caps sit well above any valid five-field cron expression.
 
 ## Installation and configuration
 
@@ -92,7 +92,7 @@ Import the dependency-free core package (`github.com/bowerbird-si/laravel-go-cro
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-33 tests · 561 PHP fixtures · 1 fuzz target (counted by `kit readme`)
+34 tests · 561 PHP fixtures · 1 fuzz target (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

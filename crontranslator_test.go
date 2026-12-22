@@ -400,3 +400,32 @@ func TestTranslatorConcurrency(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestMbUcfirstSpecialCasing(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		template string
+		want     string
+	}{
+		{"ß test", "SS test"},
+		{"ﬀast", "FFast"},
+		{"ŉote", "\u02BCNote"},
+		{"ǰob", "J\u030Cob"},
+		{"ﬃle", "FFIle"},
+		{"և այլն", "ԵՒ այլն"},
+		{"ΐota", "\u0399\u0308\u0301ota"},
+	}
+
+	for _, tc := range cases {
+		cat := DefaultCatalog()
+		cat.SetField("en", "extended.@reboot", tc.template)
+		got, err := Translate("@reboot", WithCatalog(cat))
+		if err != nil {
+			t.Fatalf("Translate(@reboot) with template %q failed: %v", tc.template, err)
+		}
+		if got != tc.want {
+			t.Errorf("mbUcfirst(%q) = %q, want %q", tc.template, got, tc.want)
+		}
+	}
+}

@@ -49,11 +49,7 @@ func WithCatalog(catalog *Catalog) Option {
 	}
 }
 
-func resolveOptions(opts []Option) translateConfig {
-	cfg := translateConfig{
-		locale:  DefaultLocale,
-		catalog: defaultCatalog,
-	}
+func applyOptions(cfg translateConfig, opts []Option) translateConfig {
 	for _, opt := range opts {
 		if opt != nil {
 			opt(&cfg)
@@ -63,6 +59,13 @@ func resolveOptions(opts []Option) translateConfig {
 		cfg.catalog = defaultCatalog
 	}
 	return cfg
+}
+
+func resolveOptions(opts []Option) translateConfig {
+	return applyOptions(translateConfig{
+		locale:  DefaultLocale,
+		catalog: defaultCatalog,
+	}, opts)
 }
 
 // Translator translates cron expressions with pre-configured default locale,
@@ -132,23 +135,15 @@ func (t *Translator) HasLocale(locale string) bool {
 //
 // PHP equivalent: CronTranslator::translate($cron, $locale, $timeFormat24hours).
 func (t *Translator) Translate(expr string, opts ...Option) (string, error) {
-	cfg := translateConfig{
+	base := translateConfig{
 		locale:            t.Locale(),
 		timeFormat24Hours: t.TimeFormat24Hours(),
 		catalog:           defaultCatalog,
 	}
 	if t != nil && t.catalog != nil {
-		cfg.catalog = t.catalog
+		base.catalog = t.catalog
 	}
-	for _, opt := range opts {
-		if opt != nil {
-			opt(&cfg)
-		}
-	}
-	if cfg.catalog == nil {
-		cfg.catalog = defaultCatalog
-	}
-	return translateWithConfig(expr, cfg)
+	return translateWithConfig(expr, applyOptions(base, opts))
 }
 
 // Translate turns a cron expression into a human-readable sentence. By default
@@ -641,6 +636,9 @@ func mbUcfirst(s string) string {
 	r, size := utf8.DecodeRuneInString(s)
 	if r == utf8.RuneError && size == 1 {
 		return s
+	}
+	if mapped, ok := specialUpperCase[r]; ok {
+		return mapped + s[size:]
 	}
 	upper := unicode.ToUpper(r)
 	if upper == r {

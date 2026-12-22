@@ -6,6 +6,17 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
+### Fixed
+
+- Apply the full unconditional Unicode `SpecialCasing` uppercase mappings in `mbUcfirst` (`ß` → `SS`, `ﬀ` → `FF`, `ŉ` → `ʼN`, `ǰ` → `J̌`, and all other multi-rune uppercase expansions), matching PHP's `mb_strtoupper` while keeping the core package standard-library only (closes #8).
+
+### Changed
+
+- Deduplicated option resolution between `Translator.Translate` and `resolveOptions`.
+- Replaced hand-written fixture counts in `docs/home.toml` and `docs/migrating-from-php.md` with references to the generated parity table, and documented the `MaxExpressionLength` difference alongside the Rust twin in `README.md`.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added
